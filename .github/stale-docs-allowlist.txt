@@ -1,0 +1,5 @@
+# The agents-md skill (.agents/skills/agents-md) names these files as general
+# guidance. This repo doesn't have them, by design.
+.claude/CLAUDE.md
+.claude/settings.json
+.cursor/BUGBOT.md
