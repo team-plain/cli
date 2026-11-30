@@ -5,7 +5,6 @@ user-invocable: true
 argument-hint: "[edit|create|audit|review] [path or PR]"
 metadata:
   version: "1.7"
-  source: team-plain/services/.agents/skills/agents-md
 ---
 
 # AGENTS.md standard
@@ -24,11 +23,11 @@ Every coding agent and review bot reads AGENTS.md files on every task. Each line
 Ask these questions in order and stop at the first yes. Each rule gets exactly one home. If the rule already exists somewhere, move it or link to it. Never copy it.
 
 1. **Can a tool every agent runs enforce it?** A type, a Biome rule, a lint script, a test, a codegen check or a CI step. Enforce it there and don't write it down. Keep a one-line pointer tagged `[lint: <id>]` only while the tool's error message doesn't explain the fix. A Claude Code hook enforces it for Claude only, so the line stays for other agents.
-2. **Is it needed for only one kind of task?** Examples: writing a migration, adding a GraphQL mutation, adding a setting. Make it a skill, or a doc loaded by a path-scoped rule (see `references/wiring.md`).
+2. **Is it needed for only one kind of task?** Examples: adding a command, changing how the CLI authenticates. Make it a skill, or a doc loaded by a path-scoped rule (see `references/wiring.md`).
 3. **Does it apply only inside one directory?** Put it in that directory's AGENTS.md.
 4. **Does it apply across the repo, and would an agent get it wrong without being told?** Put it in the root AGENTS.md. This includes write-time rules of the form "when you add X, also update Y". The root file is as long as the repo-wide rules make it; the target is under 200 lines.
 5. **Is it something only a reviewer checks?** Put it in `.cursor/BUGBOT.md`, or in a nested `BUGBOT.md`.
-6. **Is it a fact about how the system works, rather than a rule?** If an agent changing code in that directory would break something without knowing it, and can't work it out from the code, put a short version in that directory's AGENTS.md under "How it works". Examples: invariants, how an external system like Hyperline behaves, exceptions to the normal path.
+6. **Is it a fact about how the system works, rather than a rule?** If an agent changing code in that directory would break something without knowing it, and can't work it out from the code, put a short version in that directory's AGENTS.md under "How it works". Examples: invariants, how Plain's API behaves, exceptions to the normal path.
 7. **Is it background needed for only one task, or longer than a few lines?** Put it in `docs/` and link it with a "Read when" note, or load it with a path-scoped rule if agents must see it before touching that area.
 8. **Is it personal, such as your aliases, local URLs or editor?** Put it in `~/.claude/CLAUDE.md` or a gitignored `.claude/rules/<name>.local.md`. Not in `CLAUDE.local.md`: while one exists, Claude Code skips every AGENTS.md.
 9. **Is it a secret, password, token or key?** It goes nowhere in the repo.
@@ -47,7 +46,7 @@ Leave these out entirely:
 
 ## Facts versus rules
 
-A rule is an instruction: "gate with `assertCreditsAvailable` before running the feature". A fact is how the system works, which the code can't tell the agent: "the gate fails open when Hyperline is unreachable". Facts go under a "How it works" heading in the nearest AGENTS.md, one line each, about 30 lines at most, with no reason or tag. In services, `packages/core-graphql/src/billing/AGENTS.md` is the model. Longer material goes in `docs/` with a "Read when" link.
+A rule is an instruction: "use only Node.js APIs available in the `engines` minimum". A fact is how the system works, which the code can't tell the agent: "running a command again for a URL that's already a knowledge source reindexes it". Facts go under a "How it works" heading in the nearest AGENTS.md, one line each, about 30 lines at most, with no reason or tag. `references/templates.md` has an example. Longer material goes in `docs/` with a "Read when" link.
 
 A guideline is something the agent may decide doesn't apply. If you keep adding emphasis to a line because agents keep breaking it, it is not a guideline. Move it to a lint rule, a test or a hook, and delete the line.
 
@@ -57,7 +56,7 @@ A comment is part of the code: an agent reads it whenever it opens the file. Whe
 
 1. **An agent could work it out from the code without the comment.** Delete the comment, because it restates the code or narrates its history.
 2. **It matters only when working in that file.** Leave it where it is. It sits next to the line it explains and gets reviewed whenever that line changes.
-3. **Someone working in a different file needs it.** Add a line to the nearest AGENTS.md that says what to do in that other file, such as this one from services: "When you change the `systemActor` in `lambdas/agent-sessions-handler/src/serviceDefinition.ts`, update `SIDEKICK_REPLY_SYSTEM_ACTORS` in `threadDiscussionsAggregate.ts` too, or the aggregate refuses Sidekick's Slack replies". Keep the comment as the explanation at the code.
+3. **Someone working in a different file needs it.** Add a line to the nearest AGENTS.md that says what to do in that other file. Keep the comment as the explanation at the code.
 
 Don't copy a comment into an AGENTS.md because it explains something. If you can't tell which case applies, leave the comment and list it for the owner.
 
@@ -79,38 +78,32 @@ Write one line per rule:
   - `[review]`: Bugbot, Greptile or a person checks it in review.
   - `[agent]`: only this line enforces it. It's a candidate for a lint rule.
 
-An example from the services root file. Before:
+An example. Before:
 
 ```markdown
-- **NEVER use `any` as a type** — Prefer proper types or `unknown` with type guards
-- **NEVER `vi.mock` aggregate modules** — Do not mock `*Aggregate` (or `*Db.ts`) in `.test.ts` to
-  exercise aggregate behaviour. Put that coverage in `packages/aggregates-tests/**/*.litest.ts` (or the
-  owning package's `.litest.ts`) with `createTestHarness()` and real Postgres. Unit `.test.ts` may
-  stub external HTTP/SDK edges only. See `testing/AGENTS.md` and `packages/aggregates/AGENTS.md`.
+- **CRITICAL: NEVER use Node APIs newer than 22.12!!**
 ```
 
 After:
 
 ```markdown
-- Test aggregate behaviour in a `.litest.ts` with `createTestHarness()` and real Postgres, not by `vi.mock`-ing aggregate or `*Db.ts` modules, because mocks skip the database behaviour under test. Unit tests may stub external HTTP and SDK calls only. Example: `packages/aggregates-tests/agent/agentSessionAggregate.litest.ts`. [review]
+- Use only Node.js APIs available in 22.12, the `engines` minimum in `package.json`, because customers run the CLI on their own Node. [agent]
 ```
-
-The `any` rule is deleted, because Biome's `noExplicitAny` already fails the build.
 
 ## Skills
 
 - Put each skill in `.agents/skills/<name>/`. `name` defaults to the folder name; keep them the same anyway.
 - Start `description` with "Use when…" and name what should trigger it: task words and file paths. Agents decide whether to load a skill from this line alone. Keep it to a few sentences.
 - Keep SKILL.md under 500 lines. Put detail in `references/` and scripts in `scripts/`.
-- Keep one copy of each skill. A skill used in several repos lives in services and is copied to the others along with its `metadata.version`, changing only paths, commands and examples that don't exist in that repo. Don't fork its rules.
+- Keep one copy of each skill, with its `metadata.version`. When you copy it into another repo, change only paths, commands and examples that don't exist there. Don't fork its rules.
 - Agents often skip skills. If a skill must run whenever certain files change, add a path rule in `.claude/rules` and `.cursor/rules` and a line in the nearest AGENTS.md, as this skill does.
-- A section of an AGENTS.md that has grown into a procedure rather than a fact is a skill. The issue-tracker playbook, services' `add-issue-tracker-integration` skill, is one.
-- Vendored skills (such as `vercel-react-best-practices`) are exempt from this standard and from size and index checks. Hide any AGENTS.md they ship with `claudeMdExcludes` in `.claude/settings.json`, as support-app does.
+- A section of an AGENTS.md that has grown into a procedure rather than a fact is a skill.
+- Vendored skills (such as `vercel-react-best-practices`) are exempt from this standard and from size and index checks. Hide any AGENTS.md they ship with `claudeMdExcludes` in the Claude Code project settings.
 - Don't write skills that fetch instructions from a URL at runtime.
 
 ## Ownership
 
-- Every AGENTS.md, BUGBOT.md, rules file and skill has a named owner, recorded in the Better AGENTS.md project. Don't add an "Owner:" line to the file itself.
+- Every AGENTS.md, BUGBOT.md, rules file and skill has a named owner. Don't add an "Owner:" line to the file itself.
 - Agents propose rule changes and people merge them. Nothing auto-merges, and an owner edits agent-written output before it merges.
 - A mistake that happens twice becomes a rule. A rule a tool can check becomes a lint rule, and its line is deleted.
 - Owners reread their files every quarter and after a major model upgrade, and delete rules the model now follows without being told.
