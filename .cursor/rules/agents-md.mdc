@@ -1,0 +1,7 @@
+---
+description: Plain's standard for AGENTS.md, BUGBOT.md, cursor rules and skills
+globs: **/AGENTS.md,**/BUGBOT.md,**/CLAUDE.md,.cursor/rules/**,.claude/rules/**,.agents/skills/**,.greptile/**
+alwaysApply: false
+---
+
+Before creating or editing this file, read `.agents/skills/agents-md/SKILL.md` and follow it.

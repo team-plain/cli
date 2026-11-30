@@ -1,0 +1,14 @@
+name: Lint stale docs
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions: {}
+
+jobs:
+  lint-stale-docs:
+    permissions:
+      contents: read
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    uses: team-plain/github-actions/.github/workflows/lint-stale-docs.yml@main
