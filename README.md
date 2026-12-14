@@ -89,7 +89,7 @@ publish new documentation to a Mintlify site.
 ```yaml
 - uses: actions/setup-node@v7
   with:
-    node-version: 24
+    node-version: 26
 
 - name: Index docs
   run: npx --yes @team-plain/cli@1 index-sitemap https://docs.example.com/sitemap.xml
