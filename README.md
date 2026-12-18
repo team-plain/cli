@@ -22,7 +22,7 @@ workspaces, to be used by [Plain Agents](https://www.plain.com/docs/product/agen
 
 ## Installation
 
-Requires Node.js 22.12 or later.
+Requires Node.js 24 or later.
 
 ```bash
 npm install -g @team-plain/cli
